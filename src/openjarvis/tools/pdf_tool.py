@@ -94,7 +94,7 @@ class PDFExtractTool(BaseTool):
                 success=False,
             )
 
-        path = Path(file_path)
+        path = Path(file_path).expanduser()
 
         # Validate extension
         if path.suffix.lower() != ".pdf":

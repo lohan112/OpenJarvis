@@ -356,3 +356,37 @@ class TestLifecycle:
 
         logs = store.get_run_logs(task.id)
         assert len(logs) >= 1
+
+
+class TestExecuteTaskResultDict:
+    def test_dict_result_is_logged_as_text(self, store):
+        mock_system = MagicMock()
+        mock_system.ask.return_value = {"content": "done", "usage": {}}
+        sched = TaskScheduler(store, system=mock_system)
+        task = sched.create_task("hi", "interval", "60")
+        sched._execute_task(task)
+        logs = store.get_run_logs(task.id)
+        assert logs[0]["success"] == 1
+        assert logs[0]["result"] == "done"
+
+    def test_error_dict_is_logged_as_failure(self, store):
+        mock_system = MagicMock()
+        mock_system.ask.return_value = {"content": "Unknown agent: x", "error": True}
+        sched = TaskScheduler(store, system=mock_system)
+        task = sched.create_task("hi", "interval", "60")
+        sched._execute_task(task)
+        logs = store.get_run_logs(task.id)
+        assert logs[0]["success"] == 0
+        assert "Unknown agent" in logs[0]["error"]
+
+    def test_confirm_callback_is_forwarded(self, store):
+        mock_system = MagicMock()
+        mock_system.ask.return_value = {"content": "ok"}
+
+        def cb(_prompt):
+            return True
+
+        sched = TaskScheduler(store, system=mock_system, confirm_callback=cb)
+        task = sched.create_task("hi", "interval", "60")
+        sched._execute_task(task)
+        assert mock_system.ask.call_args.kwargs["confirm_callback"] is cb

@@ -275,7 +275,7 @@ class ApplyPatchTool(BaseTool):
                 success=False,
             )
 
-        path = Path(target)
+        path = Path(target).expanduser()
         if not path.is_absolute() and self._allowed_dirs:
             path = self._allowed_dirs[0] / path
 

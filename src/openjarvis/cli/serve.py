@@ -94,6 +94,7 @@ def _build_serve_tools(
     managed_mcp_tools: list | None = None,
 ) -> list:
     """Instantiate configured tools for ``jarvis serve`` and wire dependencies."""
+    import openjarvis.scheduler.tools  # noqa: F401  # schedule_task & co.
     import openjarvis.tools  # noqa: F401  # trigger registration
     from openjarvis.core.registry import ToolRegistry
     from openjarvis.tools._paths import file_tool_kwargs
@@ -440,6 +441,11 @@ def serve(
 
                     if tools:
                         agent_kwargs["tools"] = tools
+                        # Tools listed in config are the user's grant; the
+                        # HTTP server has no terminal to prompt on, so treat
+                        # them as pre-approved (as managed agents already do).
+                        agent_kwargs["interactive"] = True
+                        agent_kwargs["confirm_callback"] = lambda _prompt: True
                     # Reuse these for the scheduler's ToolExecutor (#263).
                     resolved_tools = tools
 
@@ -715,6 +721,65 @@ def serve(
         except Exception as exc:
             logger.debug("Agent scheduler init failed: %s", exc)
 
+    # Task scheduler behind the schedule_task / *_scheduled_task chat tools.
+    # Without it those tools answer "Scheduler not available" and nothing
+    # requested from the web chat ever runs.
+    task_scheduler = None
+    _sched_tool_names = {
+        "schedule_task",
+        "list_scheduled_tasks",
+        "pause_scheduled_task",
+        "resume_scheduled_task",
+        "cancel_scheduled_task",
+    }
+    _sched_tools = [
+        t for t in resolved_tools if getattr(t, "tool_id", "") in _sched_tool_names
+    ]
+    if config.scheduler.enabled and _sched_tools:
+        try:
+            from openjarvis.scheduler.scheduler import TaskScheduler
+            from openjarvis.scheduler.store import SchedulerStore
+            from openjarvis.system import JarvisSystem as _TaskSystem
+
+            _task_db = config.scheduler.db_path or str(
+                get_config_dir() / "scheduler.db"
+            )
+            _task_system = _TaskSystem(
+                config=config,
+                bus=bus,
+                engine=engine,
+                engine_key=engine_name,
+                model=model_name,
+                agent=agent,
+                agent_name=agent_key or "",
+                tools=resolved_tools,
+                memory_backend=memory_backend,
+                capability_policy=sec.capability_policy,
+                rate_limiter=sec.rate_limiter,
+            )
+            task_scheduler = TaskScheduler(
+                SchedulerStore(db_path=os.path.expanduser(_task_db)),
+                system=_task_system,
+                poll_interval=config.scheduler.poll_interval,
+                bus=bus,
+                # Same grant as the chat agent: only the configured tools.
+                confirm_callback=lambda _prompt: True,
+            )
+            _default_task_tools = ",".join(
+                t.spec.name
+                for t in resolved_tools
+                if getattr(t, "tool_id", "") not in _sched_tool_names
+            )
+            for _t in _sched_tools:
+                _t._scheduler = task_scheduler
+                _t._default_agent = agent_key or "orchestrator"
+                _t._default_tools = _default_task_tools
+            task_scheduler.start()
+            console.print("  Tasks:     [cyan]active[/cyan]")
+        except Exception as exc:
+            logger.warning("Task scheduler init failed: %s", exc)
+            task_scheduler = None
+
     # --- Channel Gateway: API key, sessions, ChannelBridge ---
     import os as _os
 
@@ -827,4 +892,8 @@ def serve(
 
     from openjarvis.server.daemon import run_server
 
-    run_server(app, host=bind_host, port=bind_port, log_level="info")
+    try:
+        run_server(app, host=bind_host, port=bind_port, log_level="info")
+    finally:
+        if task_scheduler is not None:
+            task_scheduler.stop()
