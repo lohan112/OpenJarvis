@@ -100,7 +100,7 @@ What that translates to depends entirely on how you launched the agent:
 | Entry point | Behaviour |
 |-------------|-----------|
 | `jarvis chat` | Prompts before each call. |
-| `jarvis ask` | Auto-approves. |
+| `jarvis ask` | Prompts when run in a terminal; pass `-y` to auto-approve. Without a terminal and without `-y`, these tools are refused. |
 | `jarvis agent ask` | Auto-approves. Pass `--no-yes` if you want prompts. |
 | HTTP server, desktop app | Auto-approves. Tools you added to an agent's toolkit count as pre-approved. |
 | Embedded via `SystemBuilder` | No callback is wired, so these tools fail closed. |
@@ -108,6 +108,27 @@ What that translates to depends entirely on how you launched the agent:
 That last row catches people out. If `shell_exec` returns "requires
 confirmation but no confirmation callback is available", you're constructing the
 agent yourself and need to pass a `confirm_callback`.
+
+### Asking before changes: `require_approval`
+
+To let the agent read freely but ask before it changes anything, list the
+tools that need a person's approval:
+
+```toml
+[security]
+require_approval = ["file_write", "apply_patch", "shell_exec", "code_interpreter"]
+approval_timeout_seconds = 300   # unanswered requests are denied
+```
+
+Each call to a listed tool then needs approval, on top of the tools above
+that already require confirmation. `jarvis chat` asks in the terminal. The
+HTTP server, the desktop app, scheduled tasks and managed agents put the
+request in the web UI's approval bell (top right) and wait for **Approve**
+or **Deny**; with no answer before the timeout, the call is denied.
+`jarvis ask -y` still approves everything, since you asked it to.
+
+Include `shell_exec` and `code_interpreter` if they are enabled: either can
+modify or delete files, so leaving them out would bypass the rule.
 
 !!! note "`enforce_tool_confirmation` doesn't do anything"
     The config loader accepts `security.enforce_tool_confirmation`, but nothing

@@ -1453,6 +1453,11 @@ class SecurityConfig:
     profile: str = ""
     # Directories file_read/file_write may touch; empty means unrestricted.
     allowed_dirs: List[str] = field(default_factory=list)
+    # Tools a person must approve before each call (e.g. file_write,
+    # apply_patch, shell_exec). Without a terminal, approval happens in the
+    # web UI's approval bell; unanswered requests are denied after the timeout.
+    require_approval: List[str] = field(default_factory=list)
+    approval_timeout_seconds: int = 300
     vault_key_path: str = field(
         default_factory=lambda: str(get_config_dir() / ".vault_key")
     )
