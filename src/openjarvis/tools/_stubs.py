@@ -397,8 +397,11 @@ class ToolExecutor:
         if isinstance(params, dict):
             params.pop("_taint", None)
 
-        # Confirmation check for sensitive tools
-        if tool.spec.requires_confirmation:
+        # Confirmation check for sensitive tools, plus any the user listed in
+        # ``[security] require_approval``.
+        from openjarvis.security.approval import requires_approval
+
+        if tool.spec.requires_confirmation or requires_approval(tool_call.name):
             if not self._interactive or self._confirm_callback is None:
                 return ToolResult(
                     tool_name=tool_call.name,

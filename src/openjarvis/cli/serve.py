@@ -23,6 +23,11 @@ from openjarvis.intelligence import (
     merge_discovered_models,
     register_builtin_models,
 )
+from openjarvis.security.approval import (
+    required_tools,
+    server_confirm_callback,
+    set_required_tools,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -236,6 +241,10 @@ def serve(
     inject_credentials()
 
     config = load_config()
+    set_required_tools(
+        config.security.require_approval,
+        timeout_seconds=config.security.approval_timeout_seconds,
+    )
 
     # Resolve host/port from CLI args or config
     bind_host = host or config.server.host
@@ -445,7 +454,7 @@ def serve(
                         # HTTP server has no terminal to prompt on, so treat
                         # them as pre-approved (as managed agents already do).
                         agent_kwargs["interactive"] = True
-                        agent_kwargs["confirm_callback"] = lambda _prompt: True
+                        agent_kwargs["confirm_callback"] = server_confirm_callback()
                     # Reuse these for the scheduler's ToolExecutor (#263).
                     resolved_tools = tools
 
@@ -763,7 +772,7 @@ def serve(
                 poll_interval=config.scheduler.poll_interval,
                 bus=bus,
                 # Same grant as the chat agent: only the configured tools.
-                confirm_callback=lambda _prompt: True,
+                confirm_callback=server_confirm_callback(),
             )
             _default_task_tools = ",".join(
                 t.spec.name
@@ -779,6 +788,12 @@ def serve(
         except Exception as exc:
             logger.warning("Task scheduler init failed: %s", exc)
             task_scheduler = None
+    if required_tools():
+        console.print(
+            "  Approval:  [cyan]"
+            + ", ".join(sorted(required_tools()))
+            + "[/cyan] wait for the approval bell"
+        )
 
     # --- Channel Gateway: API key, sessions, ChannelBridge ---
     import os as _os
