@@ -102,7 +102,7 @@ class FileWriteTool(BaseTool):
 
         create_dirs = params.get("create_dirs", False)
 
-        path = Path(file_path)
+        path = Path(file_path).expanduser()
         if not path.is_absolute() and self._allowed_dirs:
             # A relative name means "inside the sandbox", not the process cwd.
             path = self._allowed_dirs[0] / path

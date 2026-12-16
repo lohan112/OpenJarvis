@@ -67,6 +67,16 @@ stack with `mss`/`Pillow` fallbacks on other platforms. Adds the
 
 ### Fixed
 
+**Tools in the web chat: `~` paths, shell and scheduling.** `file_read`,
+`file_write`, `apply_patch` and `pdf_extract` did not expand `~`, so
+`~/Desktop/notes.txt` returned "File not found". `jarvis serve` refused
+`shell_exec` although the System Access docs describe configured tools as
+pre-approved on the server. The scheduler tools were never registered in
+`jarvis serve` and no `TaskScheduler` ran there, so nothing scheduled from the
+web chat executed. `TaskScheduler` also bound `JarvisSystem.ask`'s result dict
+into SQLite, which raised on the first run and stopped the poll loop; it now
+logs the reply text and records error results as failures.
+
 **Apple Silicon energy was never measured, only modelled.**
 `telemetry/energy_apple.py` imported `AppleSiliconMonitor` from
 `zeus.device.soc.apple`; no such class has ever existed there. The import

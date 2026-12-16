@@ -115,3 +115,11 @@ class TestFileReadTool:
         tool = FileReadTool()
         result = tool.execute(path=str(f))
         assert result.success is True
+
+
+def test_tilde_path_expands_to_home(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    (tmp_path / "note.txt").write_text("hello", encoding="utf-8")
+    result = FileReadTool().execute(path="~/note.txt")
+    assert result.success is True
+    assert "hello" in result.content

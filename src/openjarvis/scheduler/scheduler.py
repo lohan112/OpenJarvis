@@ -7,7 +7,7 @@ import threading
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 from zoneinfo import ZoneInfo
 
 from openjarvis.scheduler.store import SchedulerStore
@@ -96,9 +96,12 @@ class TaskScheduler:
         *,
         poll_interval: int = 60,
         bus: Any = None,
+        confirm_callback: Optional[Callable[[str], bool]] = None,
     ) -> None:
         self._store = store
         self._system = system
+        # Answers tool confirmations during unattended runs; None fails closed.
+        self._confirm_callback = confirm_callback
         self._poll_interval = poll_interval
         self._bus = bus
         self._stop_event = threading.Event()
@@ -231,14 +234,24 @@ class TaskScheduler:
                     "agent": task.agent,
                     "tools": tools_list if tools_list else None,
                 }
+                if self._confirm_callback is not None:
+                    ask_kwargs["confirm_callback"] = self._confirm_callback
                 meta = task.metadata or {}
                 if meta.get("operator_id"):
                     ask_kwargs["system_prompt"] = meta.get("system_prompt", "")
                     ask_kwargs["operator_id"] = meta["operator_id"]
-                result_text = self._system.ask(
+                result = self._system.ask(
                     task.prompt,
                     **ask_kwargs,
                 )
+                # JarvisSystem.ask returns a result dict; the run log stores
+                # text, and binding a dict there raised and killed the loop.
+                if isinstance(result, dict):
+                    if result.get("error"):
+                        raise RuntimeError(str(result.get("content", "")))
+                    result_text = str(result.get("content", ""))
+                else:
+                    result_text = str(result)
             else:
                 result_text = f"[dry-run] Would execute: {task.prompt}"
             success = True

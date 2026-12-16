@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING, Any, Dict, List, Optional
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional
 
 from openjarvis.core.types import Message, Role
 from openjarvis.tools._stubs import BaseTool
@@ -30,6 +30,7 @@ class QueryOrchestrator:
         system_prompt: Optional[str] = None,
         operator_id: Optional[str] = None,
         prior_messages: Optional[List[Message]] = None,
+        confirm_callback: Optional[Callable[[str], bool]] = None,
     ) -> Dict[str, Any]:
         """Execute a query through the system and return a result dict."""
         s = self._system
@@ -80,6 +81,7 @@ class QueryOrchestrator:
                 system_prompt=system_prompt,
                 operator_id=operator_id,
                 prior_messages=prior_messages,
+                confirm_callback=confirm_callback,
             )
 
         result = s.engine.generate(
@@ -123,6 +125,7 @@ class QueryOrchestrator:
         system_prompt=None,
         operator_id=None,
         prior_messages=None,
+        confirm_callback=None,
     ) -> Dict[str, Any]:
         """Run through an agent."""
         from openjarvis.agents._stubs import AgentContext
@@ -159,6 +162,9 @@ class QueryOrchestrator:
             agent_kwargs["tools"] = agent_tools
             agent_kwargs["max_turns"] = s.config.agent.max_turns
             agent_kwargs["agent_id"] = agent_name
+            if confirm_callback is not None:
+                agent_kwargs["interactive"] = True
+                agent_kwargs["confirm_callback"] = confirm_callback
             if s.capability_policy is not None:
                 agent_kwargs["capability_policy"] = s.capability_policy
             if getattr(s, "rate_limiter", None) is not None:

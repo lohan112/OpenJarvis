@@ -16,6 +16,10 @@ class ScheduleTaskTool(BaseTool):
 
     tool_id = "schedule_task"
     _scheduler: Optional[Any] = None
+    # Used when the model omits agent/tools; the server sets these to its
+    # own agent and toolset so a scheduled task can do what chat can do.
+    _default_agent: str = "simple"
+    _default_tools: str = ""
 
     @property
     def spec(self) -> ToolSpec:
@@ -88,8 +92,11 @@ class ScheduleTaskTool(BaseTool):
                 prompt=prompt,
                 schedule_type=schedule_type,
                 schedule_value=schedule_value,
-                agent=params.get("agent", "simple"),
-                tools=params.get("tools", ""),
+                agent=params.get("agent") or self._default_agent,
+                tools=(
+                    params.get("tools")
+                    or (self._default_tools if not params.get("agent") else "")
+                ),
             )
             return ToolResult(
                 tool_name="schedule_task",
