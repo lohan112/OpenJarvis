@@ -363,6 +363,7 @@ class QueryOrchestrator:
                     tools.append(LLMTool(s.engine, model=s.model))
                 elif name in {
                     "file_read",
+                    "list_directory",
                     "file_write",
                     "apply_patch",
                     "browser_screenshot",

@@ -18,6 +18,7 @@ _BUILTIN_TOOL_MODULES = (
     "retrieval",
     "llm_tool",
     "file_read",
+    "list_directory",
     "web_search",
     "weather",
     "fx_macro",
