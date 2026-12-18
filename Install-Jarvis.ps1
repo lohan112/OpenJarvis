@@ -3,6 +3,9 @@
 #   irm https://raw.githubusercontent.com/lohan112/OpenJarvis/installer/Install-Jarvis.ps1 | iex
 # This file contains no API key; it asks for yours.
 $ErrorActionPreference = 'Continue'
+# Windows blocks script files by default. Allow them for this window only
+# (nothing permanent changes) so the setup script and npm can run.
+try { Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force } catch { }
 function Say($m) { Write-Host "`n==> $m" -ForegroundColor Cyan }
 function Refresh-Path {
     $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' +
